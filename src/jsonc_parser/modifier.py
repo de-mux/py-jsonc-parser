@@ -6,7 +6,7 @@ from dataclasses import dataclass
 
 from .cst import ArrayNode, Node, ObjectNode, PropertyNode
 from .parser import ParseOptions, _Parser, parse_tree
-from .printer import FormatOptions, format_node
+from .printer import FormatOptions, _print_document, format_node
 from .scanner import ScanError
 
 
@@ -31,9 +31,13 @@ def _parse_nodes(fragment: str, *, expect_properties: bool = False) -> list[Node
         fragment, ParseOptions(allow_trailing_comma=True, allow_empty_content=True)
     )
     try:
-        return parser.parse_fragment_list(expect_properties=expect_properties)
+        nodes = parser.parse_fragment_list(expect_properties=expect_properties)
     except ScanError:
         return []
+    for node in nodes:
+        for sub in node.walk():
+            sub.source = fragment
+    return nodes
 
 
 def _find_replaced_node(root: Node, edit: Edit) -> Node | None:
@@ -126,7 +130,7 @@ def modify(
         The edited and formatted document text.
     """
     opts = options or FormatOptions()
-    root = parse_tree(text, None, errors)
+    root = parse_tree(text, ParseOptions(allow_trailing_comma=True), errors)
     if root is None:
         return text if not edits else _splice(text, edits)
     if not edits:
@@ -148,7 +152,7 @@ def modify(
     for container, index, nodes in insertions:
         _insert_children(container, index, nodes)
 
-    return format_node(root, text, opts)
+    return _print_document(root, text, opts)
 
 
 def _replace_node(node: Node, new_node: Node) -> None:

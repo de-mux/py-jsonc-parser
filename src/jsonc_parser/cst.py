@@ -69,6 +69,7 @@ class Node:
     end: int = 0
     leading: list[Token] = field(default_factory=list)
     parent: Node | None = None
+    source: str | None = None
 
     @property
     def length(self) -> int:

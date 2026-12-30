@@ -41,6 +41,17 @@ def test_edit_insert_object_property():
     assert '"a": 1' in result
 
 
+def test_edit_insert_multiline_object_property():
+    text = '{\n    "a": {\n        "b": 1,\n    },\n}\n'
+    result = modify(
+        text, [Edit(offset=text.rindex("}"), length=0, text='"c": {\n    "d": 2\n}')]
+    )
+    assert result == (
+        '{\n    "a": {\n        "b": 1,\n    },\n'
+        '    "c": {\n        "d": 2\n    },\n}\n'
+    )
+
+
 def test_edit_replace_whole_value():
     text = '{"a": 1}'
     result = modify(text, [Edit(offset=text.index("1"), length=1, text="[1, 2]")])

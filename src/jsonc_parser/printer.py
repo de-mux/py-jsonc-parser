@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from .cst import ArrayNode, LeafNode, Node, ObjectNode, PropertyNode
-from .parser import parse_tree
+from .parser import ParseOptions, parse_tree
 from .scanner import TokenType
 
 
@@ -42,14 +42,21 @@ def format_node(node: Node, text: str, options: FormatOptions, level: int = 0) -
     return "".join(buf)
 
 
+def _print_document(root: Node, text: str, options: FormatOptions) -> str:
+    out = format_node(root, text, options)
+    if text.endswith("\n") and not out.endswith(("\n", options.eol)):
+        out += options.eol
+    return out
+
+
 def format_document(
     text: str, options: FormatOptions | None = None, errors: list | None = None
 ) -> str:
     """Format a JSONC document."""
-    root = parse_tree(text, None, errors)
+    root = parse_tree(text, ParseOptions(allow_trailing_comma=True), errors)
     if root is None:
         return text
-    return format_node(root, text, options or FormatOptions())
+    return _print_document(root, text, options or FormatOptions())
 
 
 def _nl(options: FormatOptions, level: int, buf: list[str]) -> None:
@@ -62,8 +69,18 @@ def _append_trivia_comments(
 ) -> None:
     for tok in trivia:
         if tok.kind in (TokenType.LINE_COMMENT, TokenType.BLOCK_COMMENT):
-            buf.append(text[tok.offset : tok.end])
             _nl(options, level, buf)
+            buf.append(text[tok.offset : tok.end])
+
+
+def _append_inline_comments(
+    trivia: list, text: str, buf: list[str], *, separator: bool = True
+) -> None:
+    for tok in trivia:
+        if tok.kind in (TokenType.LINE_COMMENT, TokenType.BLOCK_COMMENT):
+            buf.append(text[tok.offset : tok.end])
+            if separator:
+                buf.append(" ")
 
 
 def _print_property(
@@ -82,6 +99,16 @@ def _print_property(
         _print(node.value, text, options, level, buf)
 
 
+def _append_collection_end(
+    node: Node, text: str, options: FormatOptions, level: int, buf: list[str]
+) -> None:
+    if is_multiline(node, text):
+        _append_trivia_comments(node.end_trivia, text, options, level + 1, buf)
+        _nl(options, level, buf)
+    else:
+        _append_inline_comments(node.end_trivia, text, buf, separator=False)
+
+
 def _print_collection(
     node: Node, text: str, options: FormatOptions, level: int, buf: list[str]
 ) -> None:
@@ -89,36 +116,39 @@ def _print_collection(
         open_raw, close_raw = "{", "}"
     else:
         open_raw, close_raw = "[", "]"
-    children = node.children()
     buf.append(open_raw)
+    children = node.children()
     if not children:
+        _append_collection_end(node, text, options, level, buf)
         buf.append(close_raw)
         return
 
     multiline = is_multiline(node, text)
     last = len(children) - 1
     for i, child in enumerate(children):
+        child_text = child.source if child.source is not None else text
         if multiline:
+            _append_trivia_comments(child.leading, child_text, options, level + 1, buf)
             _nl(options, level + 1, buf)
-            _append_trivia_comments(child.leading, text, options, level + 1, buf)
-            _print(child, text, options, level + 1, buf)
+            _print(child, child_text, options, level + 1, buf)
             if i < last or node.trailing_comma:
                 buf.append(",")
         else:
             if i > 0:
                 buf.append(", ")
-            _print(child, text, options, level, buf)
+            _append_inline_comments(child.leading, child_text, buf)
+            _print(child, child_text, options, level, buf)
             if i == last and node.trailing_comma:
                 buf.append(",")
-    if multiline:
-        _nl(options, level, buf)
-        _append_trivia_comments(node.end_trivia, text, options, level, buf)
+    _append_collection_end(node, text, options, level, buf)
     buf.append(close_raw)
 
 
 def _print(
     node: Node, text: str, options: FormatOptions, level: int, buf: list[str]
 ) -> None:
+    if node.source is not None:
+        text = node.source
     if isinstance(node, LeafNode):
         buf.append(node.raw)
     elif isinstance(node, PropertyNode):

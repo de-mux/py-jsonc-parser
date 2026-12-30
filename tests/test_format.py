@@ -1,4 +1,4 @@
-from jsonc_parser import FormatOptions, format_document
+from jsonc_parser import Edit, FormatOptions, format_document, modify
 
 
 def test_format_normalizes_spacing():
@@ -49,3 +49,24 @@ def test_format_preserves_trailing_comma():
     root = parse_tree(text, ParseOptions(allow_trailing_comma=True))
     assert root is not None
     assert root.trailing_comma is True
+
+
+def test_format_multiline_roundtrip_with_trailing_commas():
+    text = '{\n    "a": [\n        1,\n        2,\n    ],\n}\n'
+    assert format_document(text) == text
+
+
+def test_format_preserves_comments_in_empty_container():
+    text = '{\n    "a": [\n        // one\n    ],\n}\n'
+    assert format_document(text) == text
+
+
+def test_format_preserves_end_comment_indent():
+    text = '{\n    "a": [\n        1,\n        // note\n    ],\n}\n'
+    assert format_document(text) == text
+
+
+def test_modify_preserves_trailing_commas_and_comments():
+    text = '{\n    "a": [\n        1,\n        // note\n    ],\n}\n'
+    result = modify(text, [Edit(offset=text.index("1"), length=1, text="2")])
+    assert result == '{\n    "a": [\n        2,\n        // note\n    ],\n}\n'
