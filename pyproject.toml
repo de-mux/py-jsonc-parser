@@ -1,0 +1,75 @@
+[project]
+name = "jsonc-parser"
+version = "0.1.0"
+description = "Parser for JSONC, preserving comments"
+requires-python = ">=3.12"
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["ruff", "pdbpp", "pytest"]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+line-length = 88
+target-version = "py312"
+
+[tool.ruff.format]
+docstring-code-format = true
+
+[tool.ruff.lint]
+select = [
+    "E",   # pycodestyle
+    "F",   # pyflakes
+    "I",   # isort
+    "N",   # pep8-naming
+    "FBT", # flake8-boolean-trap
+    "TCH", # flake8-type-checking
+    "PL",  # pylint
+    "ARG", # unused arguments
+    "SIM", # simplify
+    "RET", # check return values
+    "UP",  # pyupgrade
+    "B",   # flake8-bugbear
+    "S",   # flake8-bandit (security)
+    "BLE", # do not catch blind exception
+    "COM", # enforce trailing comma
+    "C4",  # flake8-comprehensions
+    "T10", # catch dbg breakpoints in code
+    "EM",  # exception can't be string literal
+    "EXE", # flake8-executable
+    "TRY", # disallow try/except anti-patterns
+]
+ignore = [
+    "COM812",  # conflicts with the ruff formatter
+    "TRY003",
+    "S101",
+    "S311",
+    "EM101",
+    "EM102",
+    "PLR2004",
+    "N806",
+    "SIM108",
+    "PLR0913", # too many args in function
+]
+fixable = ["ALL"]
+unfixable = [
+    "F401", # unused imports
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["ARG", "S101", "PLC0415", "E402"]
+
+[tool.ruff.lint.isort]
+force-sort-within-sections = true
+lines-after-imports = 2
+known-first-party = ["jsonc_parser"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
